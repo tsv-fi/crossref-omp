@@ -71,6 +71,8 @@ abstract class PubObjectsExportPlugin extends ImportExportPlugin
             $exportFilter->setNoValidation($noValidation);
         }
         libxml_use_internal_errors(true);
+        // Errors left from earlier exports (e.g. the previous book of a batch) are not this export's errors
+        libxml_clear_errors();
         $exportXml = $exportFilter->execute($objects, true);
         $xml = $exportXml->saveXml();
         $errors = array_filter(libxml_get_errors(), function ($a) {

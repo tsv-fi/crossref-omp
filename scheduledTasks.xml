@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<!--
+  * plugins/generic/crossref/scheduledTasks.xml
+  *
+  * Distributed under the GNU GPL v3. For full terms see the file docs/COPYING.
+  *
+  * Crossref plugin scheduled tasks.
+  *
+  * Deposits the DOIs that are waiting to be registered, for every press that has
+  * "Automatic deposit" switched on in the DOI settings. Runs once a day at 18:00.
+  * Run with Acron or: php tools/runScheduledTasks.php plugins/generic/crossref/scheduledTasks.xml
+  -->
+
+<!DOCTYPE scheduled_tasks SYSTEM "../../../lib/pkp/dtd/scheduledTasks.dtd">
+
+<scheduled_tasks>
+	<task class="APP\plugins\generic\crossref\classes\tasks\CrossrefDepositTask">
+		<descr>Automatically deposit any outstanding DOIs to Crossref.</descr>
+		<frequency hour="18"/>
+	</task>
+</scheduled_tasks>
