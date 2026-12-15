@@ -27,7 +27,7 @@ The task runs with the Acron plugin, or from the server, for example in cron or 
 ```bash
 php tools/runScheduledTasks.php plugins/generic/crossref/scheduledTasks.xml
 ```
-The deposits run as queued jobs, so a queue worker must be running (or jobs run at the end of requests, see `[queues]` in `config.inc.php`).
+The deposits run as queued jobs, so a queue worker must be running (or jobs run at the end of requests, see `[queues]` in `config.inc.php`). A running worker reads the press's Crossref settings from the database for each deposit, so changes to them need no restart. After updating the plugin, restart the worker: it keeps the code it started with.
 
 ####  Schema validation
 The XML is validated before every export and deposit against the plugin's own copy of the Crossref schema in `schema/`, not against the schema on crossref.org, so the validation does not depend on crossref.org or w3.org being reachable. See `schema/README.md` for updating it to a new schema version.

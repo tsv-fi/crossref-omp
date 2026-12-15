@@ -26,7 +26,9 @@ use APP\plugins\IDoiRegistrationAgency;
 use APP\services\ContextService;
 use APP\submission\Submission;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use PKP\context\Context;
+use PKP\db\DAORegistry;
 use PKP\doi\RegistrationAgencySettings;
 use PKP\plugins\GenericPlugin;
 use PKP\plugins\Hook;
@@ -433,6 +435,32 @@ class CrossrefPlugin extends GenericPlugin implements IDoiRegistrationAgency
     public function getRegisteredMessageKey(): ?string
     {
         return $this->_getSuccessMsgSettingName();
+    }
+
+    /**
+     * @copydoc Plugin::getSetting()
+     *
+     * In a command-line process (the queue worker, the scheduled tasks) the setting is read from
+     * the database each time. OMP 3.4 keeps a plugin's settings in memory for the life of the
+     * process (PluginSettingsDAO::_getCache()), and a queue worker runs for days: a change in the
+     * press's Crossref settings (credentials, test mode) would not reach it before a restart.
+     * Web requests use core's cache as before.
+     */
+    public function getSetting($contextId, $name)
+    {
+        if (PHP_SAPI !== 'cli' || (!Application::isUpgrading() && !Application::isInstalled())) {
+            return parent::getSetting($contextId, $name);
+        }
+        $row = DB::table('plugin_settings')
+            ->where('plugin_name', strtolower_codesafe($this->getName()))
+            ->where('context_id', (int) $contextId)
+            ->where('setting_name', $name)
+            ->first();
+        if (!$row) {
+            return null;
+        }
+        $pluginSettingsDao = DAORegistry::getDAO('PluginSettingsDAO'); /** @var \PKP\plugins\PluginSettingsDAO $pluginSettingsDao */
+        return $pluginSettingsDao->convertFromDB($row->setting_value, $row->setting_type);
     }
 
     /**
