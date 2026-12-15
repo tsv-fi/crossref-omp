@@ -26,6 +26,15 @@ class CrossrefExportDeployment extends PKPImportExportDeployment
     public const CROSSREF_XMLNS_REL = 'http://www.crossref.org/relations.xsd';
     public const CROSSREF_XMLNS_XML = 'http://www.w3.org/XML/1998/namespace';
 
+    /**
+     * The plugin's own copy of the Crossref schema (schema/), used to validate the export
+     * instead of the schema URL: crossref.org and w3.org would be fetched on every export.
+     */
+    public static function getSchemaFile(): string
+    {
+        return __DIR__ . '/schema/crossref' . static::CROSSREF_XSI_SCHEMAVERSION . '.xsd';
+    }
+
     /** @var Context The current import/export context */
     public $_context;
 
