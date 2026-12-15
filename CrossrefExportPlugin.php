@@ -21,6 +21,7 @@ use APP\submission\Submission;
 use Exception;
 use GuzzleHttp\Exception\GuzzleException;
 use GuzzleHttp\Exception\RequestException;
+use GuzzleHttp\Exception\TransferException;
 use PKP\context\Context;
 use PKP\core\DataObject;
 use PKP\doi\Doi;
@@ -36,6 +37,7 @@ class CrossrefExportPlugin extends DOIPubIdExportPlugin {
     public const CROSSREF_STATUS_FAILED = 'failed';
     public const CROSSREF_API_DEPOSIT_OK = 200;
     public const CROSSREF_API_DEPOSIT_ERROR_FROM_CROSSREF = 403;
+    public const CROSSREF_API_DEPOSIT_ERROR_UNAUTHORIZED = 401;
     public const CROSSREF_API_URL = 'https://api.crossref.org/v2/deposits';
     //TESTING
     public const CROSSREF_API_URL_DEV = 'https://test.crossref.org/v2/deposits';
@@ -139,10 +141,26 @@ class CrossrefExportPlugin extends DOIPubIdExportPlugin {
         // Thus the foreach loop, but every object will be in an one item array for
         // the export and filter to work.
         foreach ($objects as $object) {
+            // Crossref does not accept chapter DOIs without a DOI for the book. The XML would fail
+            // the schema anyway, but with a message that does not say what to fix.
+            if ($this->hasChapterDoisWithoutBookDoi($object)) {
+                $this->updateDepositStatus($context, $object, Doi::STATUS_ERROR, null, __('plugins.importexport.crossref.export.error.bookDoiMissing'));
+                $resultErrors[] = [['plugins.importexport.crossref.export.error.bookDoiMissing']];
+                continue;
+            }
             // Get the XML
             // Supply an exportErrors array because otherwise exportXML() will echo out export errors
             $exportErrors = [];
             $exportXml = $this->exportXML([$object], $filter, $context, $noValidation, $exportErrors);
+            // Only schema validity errors (libxml XML_SCHEMAV_* codes) mean invalid XML; if the schema could not be loaded, let Crossref validate it
+            $validityErrors = array_filter($exportErrors, fn (\LibXMLError $error) => $error->code >= 1800 && $error->code < 1900);
+            if (!empty($validityErrors)) {
+                $messages = array_unique(array_map(fn (\LibXMLError $error) => trim($error->message), $validityErrors));
+                $failedMsg = __('plugins.importexport.crossref.export.error.validation') . PHP_EOL . implode(PHP_EOL, $messages);
+                $this->updateDepositStatus($context, $object, Doi::STATUS_ERROR, null, $failedMsg);
+                $resultErrors[] = [['plugins.importexport.crossref.export.error.validation']];
+                continue;
+            }
             // Write the XML to a file.
             // export file name example: crossref-20160723-160036-books-1-1.xml
             $objectFileNamePart = $this->_getObjectFileNamePart($object);
@@ -153,7 +171,8 @@ class CrossrefExportPlugin extends DOIPubIdExportPlugin {
             if (!$result) {
                 $errorsOccurred = true;
             }
-            if (is_array($result)) {
+            // Warnings are returned as an array too, but the DOI is registered
+            if (is_array($result) && !$this->isWarningResult($result)) {
                 $resultErrors[] = $result;
             }
             // Remove all temporary files.
@@ -172,6 +191,24 @@ class CrossrefExportPlugin extends DOIPubIdExportPlugin {
             $responseMessage = 'api.dois.400.depositFailed';
             return false;
         }
+    }
+
+    /**
+     * Whether the current version of a book has chapter DOIs but no DOI of its own.
+     * Crossref requires a DOI for the book when chapters have DOIs.
+     */
+    protected function hasChapterDoisWithoutBookDoi(Submission $submission): bool
+    {
+        $publication = $submission->getCurrentPublication();
+        if (!$publication || trim((string) $publication->getDoi()) !== '') {
+            return false;
+        }
+        foreach ($publication->getData('chapters') ?? [] as $chapter) {
+            if (trim((string) $chapter->getDoi()) !== '') {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -241,35 +278,54 @@ class CrossrefExportPlugin extends DOIPubIdExportPlugin {
                     ]
                 ]
             );
-        } catch (RequestException $e) {
+        } catch (TransferException $e) {
             $returnMessage = $e->getMessage();
-            error_log('Crossref deposit failed: ' . $returnMessage . ($e->hasResponse() ? PHP_EOL . $e->getResponse()->getBody() : ''));
-            if ($e->hasResponse()) {
+            $hasResponse = $e instanceof RequestException && $e->hasResponse();
+            error_log('Crossref deposit failed: ' . $returnMessage . ($hasResponse ? PHP_EOL . $e->getResponse()->getBody() : ''));
+            if ($hasResponse) {
                 $eResponseBody = $e->getResponse()->getBody();
                 $eStatusCode = $e->getResponse()->getStatusCode();
-                if ($eStatusCode == static::CROSSREF_API_DEPOSIT_ERROR_FROM_CROSSREF) {
-                    $xmlDoc = new \DOMDocument('1.0', 'utf-8');
-                    $xmlDoc->loadXML($eResponseBody);
+                if ($eStatusCode == static::CROSSREF_API_DEPOSIT_ERROR_FROM_CROSSREF
+                    && ($xmlDoc = $this->loadDepositResponse((string) $eResponseBody, 'msg'))) {
                     $batchIdNode = $xmlDoc->getElementsByTagName('batch_id')->item(0);
                     $msg = $xmlDoc->getElementsByTagName('msg')->item(0)->nodeValue;
                     $msgSave = $msg . PHP_EOL . $eResponseBody;
                     $status = Doi::STATUS_ERROR;
-                    $this->updateDepositStatus($context, $objects, $status, $batchIdNode->nodeValue, $msgSave);
+                    $this->updateDepositStatus($context, $objects, $status, $batchIdNode?->nodeValue, $msgSave);
                     $returnMessage = $msg . ' (' . $eStatusCode . ' ' . $e->getResponse()->getReasonPhrase() . ')';
+                } elseif ($eStatusCode == static::CROSSREF_API_DEPOSIT_ERROR_UNAUTHORIZED) {
+                    if ($this->isTestMode($context)) {
+                        $errorString = __('plugins.importexport.crossref.settings.form.testModeActive');
+                    } else {
+                        $errorString = __('plugins.importexport.crossref.export.error.unauthorized');
+                    }
+                    $returnMessage = $errorString . ' (' . $eStatusCode . ' ' . $e->getResponse()->getReasonPhrase() . ')';
+                    $this->updateDepositStatus($context, $objects, Doi::STATUS_ERROR, null, $returnMessage);
                 } else {
                     $returnMessage = $eResponseBody . ' (' . $eStatusCode . ' ' . $e->getResponse()->getReasonPhrase() . ')';
                     $this->updateDepositStatus($context, $objects, Doi::STATUS_ERROR, null, $returnMessage);
                 }
+            } else {
+                // No answer from Crossref (e.g. connection refused or timed out), so the status would stay as it was
+                $this->updateDepositStatus($context, $objects, Doi::STATUS_ERROR, null, $returnMessage);
             }
             return [['plugins.importexport.common.register.error.mdsError', $returnMessage]];
         }
 
-        // Get DOMDocument from the response XML string
-        $xmlDoc = new \DOMDocument('1.0', 'utf-8');
-        $xmlDoc->loadXML($response->getBody());
+        // Get DOMDocument from the response XML string. A response that is not Crossref's deposit report
+        // (e.g. an HTML maintenance or proxy page) must not be read as a deposit without failures.
+        $xmlDoc = $this->loadDepositResponse((string) $response->getBody(), 'failure_count');
+        if (!$xmlDoc) {
+            error_log('Crossref deposit failed, the response could not be read: ' . $response->getBody());
+            $returnMessage = __('plugins.importexport.crossref.register.error.invalidResponse')
+                . ' (' . $response->getStatusCode() . ' ' . $response->getReasonPhrase() . ')';
+            $msgSave = $returnMessage . PHP_EOL . mb_substr(trim((string) $response->getBody()), 0, 2000);
+            $this->updateDepositStatus($context, $objects, Doi::STATUS_ERROR, null, $msgSave);
+            return [['plugins.importexport.common.register.error.mdsError', $returnMessage]];
+        }
         $batchIdNode = $xmlDoc->getElementsByTagName('batch_id')->item(0);
         $submissionIdNode = $xmlDoc->getElementsByTagName('submission_id')->item(0);
-        $successMessage = __('plugins.generic.crossref.successMessage', ['submissionId' => $submissionIdNode->nodeValue]);
+        $successMessage = __('plugins.generic.crossref.successMessage', ['submissionId' => $submissionIdNode?->nodeValue]);
 
         // Get the DOI deposit status
         // If the deposit failed
@@ -279,6 +335,9 @@ class CrossrefExportPlugin extends DOIPubIdExportPlugin {
             error_log('Crossref deposit failed: ' . $response->getBody());
             $status = Doi::STATUS_ERROR;
             $result = false;
+            // Store the reasons Crossref gives, so that they can be seen on the DOI page
+            $msgs = array_map(fn (\DOMElement $msg) => trim($msg->nodeValue), iterator_to_array($xmlDoc->getElementsByTagName('msg')));
+            $msgSave = trim(implode(PHP_EOL, array_unique(array_filter($msgs))) . PHP_EOL . $response->getBody());
         } else {
             // Deposit was received
             $status = Doi::STATUS_REGISTERED;
@@ -286,9 +345,10 @@ class CrossrefExportPlugin extends DOIPubIdExportPlugin {
 
             // If there were some warnings, display them
             $warningCountNode = $xmlDoc->getElementsByTagName('warning_count')->item(0);
-            $warningCount = (int) $warningCountNode->nodeValue;
+            $warningCount = (int) $warningCountNode?->nodeValue;
             if ($warningCount > 0) {
                 $result = [['plugins.importexport.crossref.register.success.warning', htmlspecialchars($response->getBody())]];
+                $successMessage .= PHP_EOL . __('plugins.importexport.crossref.register.success.warnings');
             }
             // A possibility for other plugins (e.g. reference linking) to work with the response
             Hook::run('crossrefexportplugin::deposited', [[$this, $response->getBody(), $objects]]);
@@ -296,10 +356,31 @@ class CrossrefExportPlugin extends DOIPubIdExportPlugin {
 
         // Update the status
         if ($status) {
-            $this->updateDepositStatus($context, $objects, $status, $batchIdNode->nodeValue, $msgSave, $successMessage);
+            $this->updateDepositStatus($context, $objects, $status, $batchIdNode?->nodeValue, $msgSave, $successMessage);
         }
 
         return $result;
+    }
+
+    /**
+     * Read a Crossref deposit response as XML.
+     * Returns null if the body is not XML or does not have the given element,
+     * e.g. an HTML error page that is also well-formed XML.
+     */
+    protected function loadDepositResponse(string $body, string $requiredElement): ?\DOMDocument
+    {
+        if (trim($body) === '') {
+            return null;
+        }
+        $xmlDoc = new \DOMDocument('1.0', 'utf-8');
+        $previous = libxml_use_internal_errors(true);
+        $loaded = $xmlDoc->loadXML($body);
+        libxml_clear_errors();
+        libxml_use_internal_errors($previous);
+        if (!$loaded || !$xmlDoc->getElementsByTagName($requiredElement)->item(0)) {
+            return null;
+        }
+        return $xmlDoc;
     }
 
     /**
@@ -389,6 +470,14 @@ class CrossrefExportPlugin extends DOIPubIdExportPlugin {
     public function getDepositSuccessNotificationMessageKey(): string
     {
         return 'plugins.importexport.common.register.success';
+    }
+
+    /**
+     * Whether a deposit result is only the warning of a successful deposit.
+     */
+    private function isWarningResult(array $result): bool
+    {
+        return count($result) === 1 && ($result[0][0] ?? null) === 'plugins.importexport.crossref.register.success.warning';
     }
 
     /**

@@ -160,3 +160,30 @@ msgstr "Please note that the password will be saved as plain text, i.e. not encr
 
 msgid "plugins.importexport.crossref.missingRequirements"
 msgstr "Plugin requirements not met"
+
+msgid "plugins.importexport.crossref.export.error.validation"
+msgstr "The XML is not valid against the Crossref schema and was not deposited. Validation errors:"
+
+msgid "plugins.importexport.crossref.register.success.warnings"
+msgstr "Crossref reported warnings for this deposit. Please check the details in the Crossref admin panel."
+
+msgid "plugins.importexport.crossref.settings.form.testModeActive"
+msgstr "Test mode is enabled. Please check that your Crossref test API credentials are correct or disable test mode and try again."
+
+msgid "plugins.importexport.crossref.export.error.unauthorized"
+msgstr "Please check that your Crossref credentials are correct and try again."
+
+msgid "plugins.importexport.crossref.register.error.invalidResponse"
+msgstr "Crossref returned a response that could not be read, so the deposit was not confirmed. Please try again later."
+
+msgid "plugins.importexport.crossref.export.error.bookDoiMissing"
+msgstr "Crossref requires a DOI for the book when its chapters have DOIs. Assign a DOI to the book and deposit again."
+
+msgid "plugins.generic.crossref.depositTask.name"
+msgstr "Crossref automatic deposit"
+
+msgid "plugins.generic.crossref.depositTask.notDeposited"
+msgstr "The automatic deposit did not run: the book could not be found, or Crossref is no longer set up for automatic deposit in this press."
+
+msgid "plugins.generic.crossref.depositTask.failed"
+msgstr "The automatic deposit failed: {$message}"

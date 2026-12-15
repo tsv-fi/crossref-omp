@@ -159,3 +159,31 @@ msgstr "Huomaa, että salasana tallennetaan selkokielisenä, eli sitä ei salata
 
 msgid "plugins.importexport.crossref.missingRequirements"
 msgstr "Lisäosan vaatimukset eivät täyty"
+
+
+msgid "plugins.importexport.crossref.export.error.validation"
+msgstr "XML ei ole Crossrefin skeeman mukainen, eikä sitä talletettu. Validointivirheet:"
+
+msgid "plugins.importexport.crossref.register.success.warnings"
+msgstr "Crossref antoi tästä talletuksesta varoituksia. Tarkista tiedot Crossrefin hallintapaneelista."
+
+msgid "plugins.importexport.crossref.settings.form.testModeActive"
+msgstr "Testitila on käytössä. Tarkista, että Crossrefin testirajapinnan tunnukset ovat oikein, tai poista testitila käytöstä ja yritä uudelleen."
+
+msgid "plugins.importexport.crossref.export.error.unauthorized"
+msgstr "Tarkista, että Crossref-tunnuksesi ovat oikein, ja yritä uudelleen."
+
+msgid "plugins.importexport.crossref.register.error.invalidResponse"
+msgstr "Crossrefin vastausta ei voitu lukea, joten talletusta ei vahvistettu. Yritä myöhemmin uudelleen."
+
+msgid "plugins.importexport.crossref.export.error.bookDoiMissing"
+msgstr "Crossref edellyttää, että kirjalla on DOI, kun sen luvuilla on DOI-tunnukset. Anna kirjalle DOI ja talleta uudelleen."
+
+msgid "plugins.generic.crossref.depositTask.name"
+msgstr "Crossrefin automaattinen talletus"
+
+msgid "plugins.generic.crossref.depositTask.notDeposited"
+msgstr "Automaattista talletusta ei tehty: kirjaa ei löytynyt, tai Crossrefin automaattinen talletus ei ole enää käytössä tässä julkaisijassa."
+
+msgid "plugins.generic.crossref.depositTask.failed"
+msgstr "Automaattinen talletus epäonnistui: {$message}"

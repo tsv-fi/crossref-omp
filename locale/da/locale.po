@@ -30,10 +30,10 @@ msgid "plugins.importexport.crossref.requirements.satisfied"
 msgstr "Alle plugin-krav er opfyldt."
 
 msgid "plugins.importexport.crossref.error.publisherNotConfigured"
-msgstr "En udgiver er ikke blevet konfigureret! Du skal tilføje en udgiverinstitution på <a href=\"{$pressSettingsUrl}\" target=\"_blank\">Udgiver-konfigurtionssiden</a>."
+msgstr "En udgiver er ikke blevet konfigureret! Du skal tilføje en udgiverinstitution på <a href=\"{$pressSettingsUrl}\" target=\"_blank\">Udgiver-konfigurationssiden</a>."
 
 msgid "plugins.importexport.crossref.error.noDOIContentObjects"
-msgstr "Bøger er ikke valgt til at få tildelt en DOI i "DOI public identifier plugin", så derfor er der ikke mulighed for at deponere eller eksportere i dette plugin."
+msgstr "Bøger er ikke valgt til at få tildelt en DOI i \"DOI public identifier plugin\", så derfor er der ikke mulighed for at deponere eller eksportere i dette plugin."
 
 msgid "plugins.importexport.crossref.settings"
 msgstr "Crossref Indstillinger"
@@ -61,12 +61,12 @@ msgstr "Angiv venligst deponentens e-mail."
 
 msgid "plugins.importexport.crossref.registrationIntro"
 msgstr ""
-"<p>Hvis du gerne vil anvende dette plugin til at registrere Digital Object Identifiers (DOI'er) direkte hos <a href=\"http://www.crossref.org/\\">Crossref</a>, skal du angive dit <a href=\"https://www.crossref.org/documentation/member-setup/account-credentials/\\">Crossref-brugeroplysninger</a> i felterne til brugernavn og kodeord nedenfor.</p>"
+"<p>Hvis du gerne vil anvende dette plugin til at registrere Digital Object Identifiers (DOI'er) direkte hos <a href=\"http://www.crossref.org/\">Crossref</a>, skal du angive dit <a href=\"https://www.crossref.org/documentation/member-setup/account-credentials/\">Crossref-brugeroplysninger</a> i felterne til brugernavn og kodeord nedenfor.</p>"
 "<p>Der er to måder at angive brugernavn og kodeord på, afhængig af dit Crossref medlemsskab:</p>"
 "<ul>"
-"<li>Hvis du bruger en organisationskonto, skal du tilføje dit <a href=\"https://www.crossref.org/documentation/member-setup/account-credentials/#00376%5C%5C">delte brugernavn og kodeord</a></li>"
-"<li>Hvis du anvender en <a href=\"https://www.crossref.org/documentation/member-setup/account-credentials/#00368%5C%5C">personlig konto</a>, skal du angive din e-mail og rolle i brugernavns-feltet. Brugernavnet vil se ud som: email@example.com/rolle</li>"
-"<li>Hvis du ikke kender eller har adgng til dine Crossref brugeroplysninger, kan du kontakte <a href=\"https://support.crossref.org/\\">Crossref support</a> for at få hjælp. Uden brugeroplysninger kan du stadig eksportere metadata i Crossref's XML-format, men du an ikke registrere dine DOI'er hos Crossref gennem OMP.</li>"
+"<li>Hvis du bruger en organisationskonto, skal du tilføje dit <a href=\"https://www.crossref.org/documentation/member-setup/account-credentials/#00376\">delte brugernavn og kodeord</a></li>"
+"<li>Hvis du anvender en <a href=\"https://www.crossref.org/documentation/member-setup/account-credentials/#00368\">personlig konto</a>, skal du angive din e-mail og rolle i brugernavns-feltet. Brugernavnet vil se ud som: email@example.com/rolle</li>"
+"<li>Hvis du ikke kender eller har adgang til dine Crossref brugeroplysninger, kan du kontakte <a href=\"https://support.crossref.org/\">Crossref support</a> for at få hjælp. Uden brugeroplysninger kan du stadig eksportere metadata i Crossref's XML-format, men du kan ikke registrere dine DOI'er hos Crossref gennem OMP.</li>"
 "</ul>"
 
 msgid "plugins.importexport.crossref.settings.form.username"
@@ -149,8 +149,8 @@ msgstr "Crossref"
 
 msgid "plugins.generic.crossref.successMessage"
 msgstr ""
-"Metadata for dette objects er blevet deponeret hos Crossref."
-"For at se yderligere detaljer, se venligst indsendelsen i <a href=\"https://doi.crossref.org/servlet/submissionAdmin?sf=detail&submissionID={$submissionId}\\">Crossref admin panel</a>."
+"Metadata for dette objekt er blevet deponeret hos Crossref. "
+"For at se yderligere detaljer, se venligst indsendelsen i <a href=\"https://doi.crossref.org/servlet/submissionAdmin?sf=detail&submissionID={$submissionId}\">Crossref admin panel</a>."
 
 msgid "plugins.importexport.crossref.settings.form.password"
 msgstr "Kodeord"
@@ -160,3 +160,30 @@ msgstr "Bemærk: Adgangskoden gemmes som almindelig tekst dvs. ikke-krypteret."
 
 msgid "plugins.importexport.crossref.missingRequirements"
 msgstr "Plugin-krav er ikke opfyldt"
+
+msgid "plugins.importexport.crossref.export.error.validation"
+msgstr "XML'en er ikke gyldig i forhold til Crossref-skemaet og blev ikke deponeret. Valideringsfejl:"
+
+msgid "plugins.importexport.crossref.register.success.warnings"
+msgstr "Crossref rapporterede advarsler for denne deponering. Se detaljerne i Crossref admin panel."
+
+msgid "plugins.importexport.crossref.settings.form.testModeActive"
+msgstr "Testtilstand er slået til. Tjek, at dine loginoplysninger til Crossrefs test-API er korrekte, eller slå testtilstand fra, og prøv igen."
+
+msgid "plugins.importexport.crossref.export.error.unauthorized"
+msgstr "Tjek, at dine Crossref-loginoplysninger er korrekte, og prøv igen."
+
+msgid "plugins.importexport.crossref.register.error.invalidResponse"
+msgstr "Crossref returnerede et svar, der ikke kunne læses, så deponeringen blev ikke bekræftet. Prøv igen senere."
+
+msgid "plugins.importexport.crossref.export.error.bookDoiMissing"
+msgstr "Crossref kræver en DOI for bogen, når dens kapitler har DOI'er. Tildel bogen en DOI, og deponer igen."
+
+msgid "plugins.generic.crossref.depositTask.name"
+msgstr "Automatisk deponering hos Crossref"
+
+msgid "plugins.generic.crossref.depositTask.notDeposited"
+msgstr "Den automatiske deponering blev ikke udført: bogen blev ikke fundet, eller Crossref er ikke længere sat op til automatisk deponering for dette forlag."
+
+msgid "plugins.generic.crossref.depositTask.failed"
+msgstr "Den automatiske deponering mislykkedes: {$message}"

@@ -160,3 +160,30 @@ msgstr "Ten en cuenta que la contraseña se guardará como texto plano, es decir
 
 msgid "plugins.importexport.crossref.missingRequirements"
 msgstr "Requisitos del plugin no cumplidos"
+
+msgid "plugins.importexport.crossref.export.error.validation"
+msgstr "El XML no es válido según el esquema de Crossref y no se ha depositado. Errores de validación:"
+
+msgid "plugins.importexport.crossref.register.success.warnings"
+msgstr "Crossref ha informado de advertencias para este depósito. Consulte los detalles en el panel de administración de Crossref."
+
+msgid "plugins.importexport.crossref.settings.form.testModeActive"
+msgstr "El modo de prueba está activado. Compruebe que las credenciales de la API de prueba de Crossref son correctas o desactive el modo de prueba e inténtelo de nuevo."
+
+msgid "plugins.importexport.crossref.export.error.unauthorized"
+msgstr "Compruebe que sus credenciales de Crossref son correctas e inténtelo de nuevo."
+
+msgid "plugins.importexport.crossref.register.error.invalidResponse"
+msgstr "Crossref devolvió una respuesta que no se pudo leer, por lo que el depósito no se confirmó. Inténtelo de nuevo más tarde."
+
+msgid "plugins.importexport.crossref.export.error.bookDoiMissing"
+msgstr "Crossref exige un DOI para el libro cuando sus capítulos tienen DOI. Asigne un DOI al libro y vuelva a depositarlo."
+
+msgid "plugins.generic.crossref.depositTask.name"
+msgstr "Depósito automático en Crossref"
+
+msgid "plugins.generic.crossref.depositTask.notDeposited"
+msgstr "El depósito automático no se realizó: no se encontró el libro o Crossref ya no está configurado para el depósito automático en esta editorial."
+
+msgid "plugins.generic.crossref.depositTask.failed"
+msgstr "El depósito automático ha fallado: {$message}"

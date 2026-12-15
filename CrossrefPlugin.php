@@ -21,24 +21,31 @@ use APP\facades\Repo;
 use APP\monograph\Chapter;
 use APP\monograph\ChapterDAO;
 use APP\plugins\generic\crossref\classes\CrossrefSettings;
+use APP\plugins\generic\crossref\classes\tasks\CrossrefDepositTask;
 use APP\plugins\generic\crossref\classes\migration\UpdateCrossrefSchemaMigration;
 use APP\plugins\IDoiRegistrationAgency;
 use APP\services\ContextService;
 use APP\submission\Submission;
 use Illuminate\Support\Collection;
-use PKP\components\forms\context\PKPDoiRegistrationSettingsForm;
-use PKP\components\forms\FormComponent;
 use PKP\context\Context;
 use PKP\doi\RegistrationAgencySettings;
 use PKP\plugins\GenericPlugin;
 use PKP\plugins\Hook;
+use PKP\plugins\interfaces\HasTaskScheduler;
 use PKP\plugins\PluginRegistry;
+use PKP\scheduledTask\PKPScheduler;
 use PKP\services\PKPSchemaService;
 
-class CrossrefPlugin extends GenericPlugin implements IDoiRegistrationAgency
+class CrossrefPlugin extends GenericPlugin implements IDoiRegistrationAgency, HasTaskScheduler
 {
     private CrossrefSettings $_settingsObject;
     private ?CrossrefExportPlugin $_exportPlugin = null;
+    /**
+     * Whether _pluginInitialization() ran in this PHP process. Static, so it is not serialized:
+     * core's DepositSubmission job (deposit from the DOI page) carries this plugin object to the
+     * queue worker, and there the plugin must register its hooks and export plugin again.
+     */
+    private static bool $_initialized = false;
 
 
     public function getDisplayName(): string
@@ -104,10 +111,51 @@ class CrossrefPlugin extends GenericPlugin implements IDoiRegistrationAgency
     }
 
     /**
+     * Schedule the automatic deposit: once a day at 18:00.
+     * Run by the core scheduler, e.g. php lib/pkp/tools/scheduler.php work (or run, from cron every minute).
+     *
+     * @copydoc \PKP\plugins\interfaces\HasTaskScheduler::registerSchedules()
+     */
+    public function registerSchedules(PKPScheduler $scheduler): void
+    {
+        $scheduler
+            ->addSchedule(new CrossrefDepositTask())
+            ->dailyAt('18:00')
+            ->name(CrossrefDepositTask::class)
+            // The task only queues the deposits and takes seconds: a lock left by a run that died
+            // expires in an hour, not in the default 24 hours that would skip the next day's run
+            ->withoutOverlapping(60);
+    }
+
+    /**
+     * Get the plugin, ready to deposit outside a press request: in a scheduled task or a queued job.
+     * The plugin is enabled per press, so without a press its hooks are not registered on load.
+     */
+    public static function getBackgroundInstance(): ?self
+    {
+        $plugin = PluginRegistry::getPlugin('generic', 'crossrefplugin')
+            ?? PluginRegistry::loadPlugin('generic', 'crossref');
+        if (!$plugin instanceof self) {
+            return null;
+        }
+        $plugin->_pluginInitialization();
+        // The DOI schema may have been built (and cached, e.g. in a long-running queue worker) before
+        // the hook that adds the plugin's fields was registered: rebuild it so the deposit messages are saved
+        Services::get('schema')->get(PKPSchemaService::SCHEMA_DOI, true);
+        return $plugin;
+    }
+
+    /**
      * Helper to register hooks that are used in normal plugin setup and in CLI tool usage.
+     * Runs once: it is also called for background deposits and by _getExportPlugin().
      */
     private function _pluginInitialization()
     {
+        if (self::$_initialized) {
+            return;
+        }
+        self::$_initialized = true;
+
         PluginRegistry::register('importexport', new CrossrefExportPlugin($this), $this->getPluginPath());
 
         Hook::add('DoiSettingsForm::setEnabledRegistrationAgencies', [$this, 'addAsRegistrationAgencyOption']);
@@ -117,22 +165,6 @@ class CrossrefPlugin extends GenericPlugin implements IDoiRegistrationAgency
 
         Hook::add('Doi::markRegistered', [$this, 'editMarkRegisteredParams']);
         Hook::add('DoiListPanel::setConfig', [$this, 'addRegistrationAgencyName']);
-        Hook::add('Form::config::before', [$this, 'removeAutomaticDepositField']);
-    }
-
-    /**
-     * Remove the automatic deposit option from the DOI registration settings form.
-     * OMP does not schedule the DepositDois task, so the option would have no effect.
-     *
-     * @param string $hookName Form::config::before
-     */
-    public function removeAutomaticDepositField(string $hookName, FormComponent $form): bool
-    {
-        if ($form instanceof PKPDoiRegistrationSettingsForm) {
-            $form->removeField(Context::SETTING_DOI_AUTOMATIC_DEPOSIT);
-        }
-
-        return Hook::CONTINUE;
     }
 
     /**
@@ -382,6 +414,9 @@ class CrossrefPlugin extends GenericPlugin implements IDoiRegistrationAgency
             if ($this->_exportPlugin === null /**&& !isset($_SERVER['SERVER_NAME'])*/) {
                 $this->_pluginInitialization();
                 $this->_exportPlugin = PluginRegistry::getPlugin($pluginCategory, $pluginPathName);
+                // As in getBackgroundInstance(): the DOI schema may have been built before the hook that
+                // adds the plugin's fields, and the batch ID and error message would not be saved
+                Services::get('schema')->get(PKPSchemaService::SCHEMA_DOI, true);
             }
         }
         return $this->_exportPlugin;
